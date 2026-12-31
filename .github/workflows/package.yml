@@ -208,6 +208,25 @@ jobs:
           DEVELOPER_DIR="$XCODE_DEV" xcodebuild -version
           DEVELOPER_DIR="$XCODE_DEV" xcrun --sdk iphoneos --show-sdk-version
 
+      - name: fetch pinned Mesa
+        shell: bash
+        run: |
+          source_url=https://gitlab.freedesktop.org/mesa/mesa
+          mirror_url=https://chromium.googlesource.com/external/gitlab.freedesktop.org/mesa/mesa
+          revision=85fda3b36405bcaea8bffc64aa4f2651dc90770d
+          tree=b72ff1eb2138026ed6aba524770899faabf7d7c8
+          checkout="$RUNNER_TEMP/mesa-pinned.git"
+          git init -q --bare "$checkout"
+          for url in "$mirror_url" "$source_url" "$mirror_url"; do
+            if git -C "$checkout" fetch --depth=1 "$url" "$revision"; then
+              break
+            fi
+            sleep 4
+          done
+          test "$(git -C "$checkout" rev-parse FETCH_HEAD)" = "$revision"
+          test "$(git -C "$checkout" rev-parse 'FETCH_HEAD^{tree}')" = "$tree"
+          git -C "$checkout" update-ref refs/heads/pinned "$revision"
+          git config --global "url.file://$checkout.insteadOf" "$mirror_url"
       - name: tools
         run: |
           cache="$RUNNER_TEMP/unixnu-build-tools"
