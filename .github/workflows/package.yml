@@ -210,21 +210,37 @@ jobs:
 
       - name: tools
         run: |
-          brew install dtc llvm lld cmake mtools ninja bison pkgconf rustup blacktop/tap/ipsw unifdef zstd openssl@3 glslang
-          LLVM_PREFIX=$(brew --prefix llvm)
-          LLD_PREFIX=$(brew --prefix lld)
-          BISON_PREFIX=$(brew --prefix bison)
-          # Keep Homebrew llvm OFF PATH so Xcode clang compiles XNU/macOS cleanly.
+          cache="$RUNNER_TEMP/unixnu-build-tools"
+          mkdir -p "$cache"
+          curl -fsSL --retry 3 https://micro.mamba.pm/api/micromamba/osx-64/latest -o "$cache/micromamba.tar.bz2"
+          tar -xjf "$cache/micromamba.tar.bz2" -C "$cache" bin/micromamba
+          llvm="$cache/llvm"
+          export MAMBA_ROOT_PREFIX="$cache/mamba"
+          "$cache/bin/micromamba" create -y -p "$llvm" -c conda-forge --override-channels \
+            'clang-23=23.1.7' 'llvm-tools-23=23.1.7' 'lld=23.1.7' 'glslang=16.7.0' 'bison=3.8.2' 'unifdef=2.12'
+          HOMEBREW_NO_INSTALL_UPGRADE=1 brew install dtc mtools
+          mkdir -p "$cache/path"
+          for path in "$llvm/bin"/llvm-* "$llvm/bin"/glslang* "$llvm/bin"/bison "$llvm/bin"/unifdef "$llvm/bin"/lld-link; do
+            [ -x "$path" ] && ln -sf "$path" "$cache/path/$(basename "$path")"
+          done
+          curl -fsSL --retry 3 -o "$cache/ipsw.tar.gz" https://github.com/blacktop/ipsw/releases/download/v3.1.764/ipsw_3.1.764_macOS_x86_64.tar.gz
+          printf '%s  %s\n' 8aee35509bc6798878433923006f846156e83046a12965e37946c3c333e55ec1 "$cache/ipsw.tar.gz" | shasum -a 256 -c -
+          tar -xzf "$cache/ipsw.tar.gz" -C "$cache/path" ipsw
+          export PATH="$cache/path:$HOME/.cargo/bin:$PATH"
           {
+            echo "$cache/path"
             echo "$HOME/.cargo/bin"
-            echo "$BISON_PREFIX/bin"
           } >> "$GITHUB_PATH"
           TOOLCHAIN_DIR="$(pwd)/uefi-toolchain"
           mkdir -p "$TOOLCHAIN_DIR"
-          for name in clang llvm-lib llvm-rc llvm-nm llvm-objcopy; do
-            ln -sf "$LLVM_PREFIX/bin/$name" "$TOOLCHAIN_DIR/$name"
+          compiler="$llvm/bin/clang-23"
+          [ -x "$compiler" ] || compiler="$llvm/bin/clang"
+          test -x "$compiler"
+          ln -sf "$compiler" "$TOOLCHAIN_DIR/clang"
+          for name in llvm-lib llvm-rc llvm-nm llvm-objcopy lld-link; do
+            test -x "$llvm/bin/$name"
+            ln -sf "$llvm/bin/$name" "$TOOLCHAIN_DIR/$name"
           done
-          ln -sf "$LLD_PREFIX/bin/lld-link" "$TOOLCHAIN_DIR/lld-link"
           echo "CLANG_BIN=$TOOLCHAIN_DIR/" >> "$GITHUB_ENV"
           echo "NATIVE_METAL_DIR=$(pwd)/NativeMetal" >> "$GITHUB_ENV"
           echo "UNIXNU_NATIVEMETAL_DIR=$(pwd)/NativeMetal" >> "$GITHUB_ENV"
