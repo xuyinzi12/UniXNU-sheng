@@ -232,6 +232,10 @@ jobs:
           curl -fsSL --retry 3 -o "$cache/ipsw.tar.gz" https://github.com/blacktop/ipsw/releases/download/v3.1.764/ipsw_3.1.764_macOS_x86_64.tar.gz
           printf '%s  %s\n' 8aee35509bc6798878433923006f846156e83046a12965e37946c3c333e55ec1 "$cache/ipsw.tar.gz" | shasum -a 256 -c -
           tar -xzf "$cache/ipsw.tar.gz" -C "$cache/path" ipsw
+          export M4="$llvm/bin/m4"
+          test -x "$M4"
+          echo "M4=$M4" >> "$GITHUB_ENV"
+          ln -sf "$M4" "$cache/path/m4"
           export PATH="$cache/path:$HOME/.cargo/bin:$PATH"
           {
             echo "$cache/path"
