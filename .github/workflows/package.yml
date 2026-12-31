@@ -220,8 +220,14 @@ jobs:
             'clang-23=23.1.7' 'llvm-tools-23=23.1.7' 'lld=23.1.7' 'glslang=16.7.0' 'bison=3.8.2' 'unifdef=2.12'
           HOMEBREW_NO_INSTALL_UPGRADE=1 brew install dtc mtools
           mkdir -p "$cache/path"
-          for path in "$llvm/bin"/llvm-* "$llvm/bin"/glslang* "$llvm/bin"/bison "$llvm/bin"/unifdef "$llvm/bin"/lld-link; do
-            [ -x "$path" ] && ln -sf "$path" "$cache/path/$(basename "$path")"
+          for path in "$llvm/bin"/llvm-*-23; do
+            name="$(basename "$path" -23)"
+            ln -sf "$path" "$cache/path/$name"
+          done
+          for path in "$llvm/bin"/glslang* "$llvm/bin"/bison "$llvm/bin"/unifdef "$llvm/bin"/lld-link; do
+            if [ -x "$path" ]; then
+              ln -sf "$path" "$cache/path/$(basename "$path")"
+            fi
           done
           curl -fsSL --retry 3 -o "$cache/ipsw.tar.gz" https://github.com/blacktop/ipsw/releases/download/v3.1.764/ipsw_3.1.764_macOS_x86_64.tar.gz
           printf '%s  %s\n' 8aee35509bc6798878433923006f846156e83046a12965e37946c3c333e55ec1 "$cache/ipsw.tar.gz" | shasum -a 256 -c -
@@ -238,8 +244,8 @@ jobs:
           test -x "$compiler"
           ln -sf "$compiler" "$TOOLCHAIN_DIR/clang"
           for name in llvm-lib llvm-rc llvm-nm llvm-objcopy lld-link; do
-            test -x "$llvm/bin/$name"
-            ln -sf "$llvm/bin/$name" "$TOOLCHAIN_DIR/$name"
+            [ -x "$cache/path/$name" ] || { echo "missing packaged tool: $name"; exit 1; }
+            ln -sf "$cache/path/$name" "$TOOLCHAIN_DIR/$name"
           done
           echo "CLANG_BIN=$TOOLCHAIN_DIR/" >> "$GITHUB_ENV"
           echo "NATIVE_METAL_DIR=$(pwd)/NativeMetal" >> "$GITHUB_ENV"
