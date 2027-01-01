@@ -67,6 +67,11 @@ jobs:
     timeout-minutes: 360
     env:
       HOMEBREW_NO_AUTO_UPDATE: 1
+      JOBS: "2"
+      CARGO_BUILD_JOBS: "2"
+      CMAKE_BUILD_PARALLEL_LEVEL: "2"
+      MAKEFLAGS: "-j2"
+      UNIXNU_IPSW_JOBS: "12"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -255,6 +260,23 @@ jobs:
           test -x "$M4"
           echo "M4=$M4" >> "$GITHUB_ENV"
           ln -sf "$M4" "$cache/path/m4"
+          export UNIXNU_REAL_NINJA="$(command -v ninja)"
+          test -x "$UNIXNU_REAL_NINJA"
+          echo "UNIXNU_REAL_NINJA=$UNIXNU_REAL_NINJA" >> "$GITHUB_ENV"
+          cat > "$cache/path/ninja" <<'NINJA'
+          #!/bin/bash
+          args=()
+          while [ "$#" -gt 0 ]; do
+            case "$1" in
+              -j) shift ;;
+              -j[0-9]*) ;;
+              *) args+=("$1") ;;
+            esac
+            shift
+          done
+          exec "$UNIXNU_REAL_NINJA" -j2 "${args[@]}"
+          NINJA
+          chmod +x "$cache/path/ninja"
           export PATH="$cache/path:$HOME/.cargo/bin:$PATH"
           {
             echo "$cache/path"
